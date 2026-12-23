@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>For my LOVE</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+button{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000;color:#fff;border:1px solid #fff;border-radius:30px;padding:10px 22px;white-space:nowrap}
+button[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" src="video.mp4" playsinline preload="auto" hidden></video>
+<input id="f" type="file" accept="video/*" hidden>
+<button id="b" hidden></button>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),v=document.getElementById('v'),b=document.getElementById('b'),f=document.getElementById('f');
+const off=document.createElement('canvas'),o=off.getContext('2d',{willReadFrequently:true});
+const CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*+=?',RAMP=' .,:;i1tfLCG08#@';
+const S=["Janu \u2665","Bohat door hoon aap se, bohat yaad aa rahi hai aapki","Kuch lamhe yaad nahi aate\u2026 woh saath hi rehte hain","Un lamhon mein se ek lamha, meri jaan ke liye \u2665","This is for you, my LOVE \u2665"];
+let W,H,P=[],i=0,t0=0,mode='text',G=5,act;
+const rnd=()=>CH[Math.random()*CH.length|0],ease=p=>1-Math.pow(1-p,3);
+function size(){W=c.width=innerWidth;H=c.height=innerHeight}
+function build(){
+  off.width=W;off.height=H;
+  let s=Math.min(W,700)*(S[i].length<10?.24:.12),L;
+  do{
+    o.font=`bold ${s}px serif`;L=[];let l='';
+    for(const w of S[i].split(' ')){const n=l?l+' '+w:w;if(o.measureText(n).width>W*.9&&l){L.push(l);l=w}else l=n}
+    L.push(l);s*=.95;
+  }while(L.length*s*1.3>H*.7||L.some(l=>o.measureText(l).width>W*.92));
+  o.fillStyle='#fff';o.textAlign='center';o.textBaseline='middle';
+  L.forEach((l,k)=>o.fillText(l,W/2,H*.45+(k-(L.length-1)/2)*s*1.35));
+  G=Math.max(3,Math.round(s/13));
+  const D=o.getImageData(0,0,W,H).data;P=[];
+  for(let y=0;y<H;y+=G)for(let X=0;X<W;X+=G)if(D[(y*W+X)*4+3]>120)
+    P.push({tx:X,ty:y,d:Math.random()*900,ch:rnd(),vx:(Math.random()-.5)*W,vy:-Math.random()*H*.6-60});
+  t0=performance.now();
+}
+function text(now){
+  const t=now-t0,out=3900+S[i].length*20;
+  x.font=`bold ${G*1.5}px monospace`;x.fillStyle='#fff';
+  for(const p of P){
+    const q=(t-p.d)/1300;if(q<0)continue;
+    let X=p.tx,Y=p.ty,a=1;
+    if(q<1){const e=ease(q);X=W/2+(p.tx-W/2)*e;Y=H+(p.ty-H)*e;if(Math.random()<.2)p.ch=rnd()}
+    if(t>out){const r=(t-out)/900;X+=p.vx*r*r;Y+=p.vy*r*r;a=Math.max(0,1-r)}
+    x.globalAlpha=a;x.fillText(p.ch,X,Y);
+  }
+  x.globalAlpha=1;
+  if(t>out+950){if(++i<S.length)build();else start()}
+}
+function ask(s,fn){b.textContent=s;act=fn;b.hidden=false}
+function play(){v.muted=false;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{});ask('\u266A Awaaz on karein',play)})}
+function start(){
+  mode='video';t0=performance.now();
+  if(v.error)ask('Video chunein',()=>f.click());else{v.currentTime=0;play()}
+}
+f.onchange=()=>{if(f.files[0]){v.src=URL.createObjectURL(f.files[0]);play()}};
+function video(now){
+  const vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
+  const s=Math.min(W/vw,H/vh),w=vw*s,h=vh*s,cw=Math.max(4,w/90),rh=cw*1.5;
+  const cols=Math.round(w/cw),rows=Math.round(h/rh);
+  off.width=cols;off.height=rows;o.drawImage(v,0,0,cols,rows);
+  const D=o.getImageData(0,0,cols,rows).data,e=ease(Math.min(1,(now-t0)/1500));
+  x.font=`bold ${cw*1.65}px monospace`;
+  for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){
+    const n=(r*cols+k)*4,l=(D[n]*.299+D[n+1]*.587+D[n+2]*.114)/255;
+    const ch=RAMP[l*(RAMP.length-1)|0];if(ch===' ')continue;
+    const g=80+l*175|0;x.fillStyle=`rgb(${g},${g},${g})`;
+    const tx=(W-w)/2+(k+.5)*cw,ty=(H-h)/2+(r+.5)*rh;
+    x.fillText(ch,W/2+(tx-W/2)*e,H+(ty-H)*e);
+  }
+}
+function loop(now){
+  x.clearRect(0,0,W,H);x.textAlign='center';x.textBaseline='middle';
+  mode==='text'?text(now):video(now);requestAnimationFrame(loop);
+}
+b.onclick=()=>{b.hidden=true;act()};
+v.onended=()=>ask('\u21BB Dobara dekhein',()=>{i=0;mode='text';build()});
+onresize=()=>{size();if(mode==='text')build()};
+size();build();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
